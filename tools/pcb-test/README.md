@@ -30,6 +30,35 @@ pin 2 its RX (GPIO17). Connect a USB-serial adapter to GND, TX and RX only. Set 
 mirrored to the USB-C port. To move the prompt there instead, select
 `ESP_CONSOLE_USB_SERIAL_JTAG` in menuconfig.
 
+### Flashing over J3
+
+J3 carries no EN or GPIO9, so the adapter's DTR/RTS can't reset the C6 into the
+bootloader and a plain `idf.py flash` fails with "No serial data received". Put the chip
+into download mode by hand, then flash without auto-reset:
+
+1. Hold **SW2** (BOOT, GPIO9), tap **SW1** (EN), release SW2.
+2. From an ESP-IDF shell, after `idf.py build`:
+
+   ```
+   cd tools/pcb-test/build
+   esptool.py -p /dev/ttyUSB0 -b 115200 --before no_reset --after no_reset write_flash @flash_args
+   ```
+
+   `flash_args` lists the binaries relative to `build/`, so run it from there. From
+   `tools/pcb-test`, `idf.py -p /dev/ttyUSB0 flash --before no_reset` does the same.
+3. Press **SW1** to run the app. `idf.py monitor` on J3 misses the boot log unless you
+   press SW1 after opening it.
+
+To check the chip is in download mode, open `idf.py -p /dev/ttyUSB0 monitor` (exit with
+Ctrl+]) and do step 1. The ROM should print `boot:0x4 (DOWNLOAD(...))` and
+`waiting for download`. Close the monitor before flashing.
+
+| Symptom | Likely cause |
+|---|---|
+| `boot:0xc` even with SW2 held | GPIO9 isn't being pulled low. Check SW2's joints |
+| `waiting for download`, but esptool still gets no serial data | The adapter's TX isn't reaching GPIO17. Check the J3 pin 2 contact and continuity to the C6 |
+| esptool reports "Invalid head of packet" | The app or a ROM boot loop is talking, not the bootloader. Redo step 1 |
+
 The console setting comes from `sdkconfig.defaults`, which only takes effect when
 `sdkconfig` is created. If you built this tool before the console moved to UART0, delete
 `sdkconfig` and run `idf.py fullclean` first.
