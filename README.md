@@ -13,12 +13,29 @@ provides the M-Bus master side: the ~36 V/~24 V bus supply, the mark/space
 modulator and the receive comparator, so a meter can be connected directly to the
 board's M+/M- terminals.
 
+## Hardware notes
+
+### External antenna required
+
+The board uses an **ESP32-C6-MINI-1U** module (U1, Mouser `356-ESP32-C6MINI1UH4`).
+The **U** suffix means the module has **no PCB antenna**: the RF output goes to a
+**u.FL (IPEX) connector** on the module, and an external antenna must be plugged in.
+
+- The antenna is **not in the BOM**: order a 2.4 GHz antenna with a u.FL/IPEX
+  pigtail separately. Thread (802.15.4) and the BLE used for commissioning both run
+  on 2.4 GHz.
+- Without an antenna the radio still transmits, but range drops to almost nothing:
+  commissioning and joining the Thread network will fail or be unreliable. Fit the
+  antenna before powering the board for any radio test.
+- The schematic symbol's value reads `ESP32-C6-MINI-1`, but the footprint and the
+  BOM part are the `-1U` variant: buy the **-1U**, not the PCB-antenna `-1`.
+
 ## Repository layout
 
 | Path | Contents |
 |---|---|
 | `examples/` | Firmware examples, each a standalone ESP-IDF project — see the [examples README](examples/README.md) |
-| `hardware/PCB/` | KiCad schematic, PCB layout and BOM (`PCB.csv`, Mouser part numbers) |
+| `hardware/` | KiCad schematic, PCB layout and BOM (`MBus-ESP-Adapter.csv`, Mouser part numbers) |
 | `tools/pcb-test/` | Standalone GPIO-only app for bringing up the M-Bus analogue circuit — see its own [README](tools/pcb-test/README.md) |
 | `tools/kamstrup-403-sim/` | Raspberry Pi Pico sketch that simulates a Kamstrup MULTICAL 403 on the bus — see its own [README](tools/kamstrup-403-sim/README.md) |
 
