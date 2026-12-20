@@ -24,6 +24,11 @@ The **U** suffix means the module has **no PCB antenna**: the RF output goes to 
 - The antenna is **not in the BOM**: order a 2.4 GHz antenna with a u.FL/IPEX
   pigtail separately. Thread (802.15.4) and the BLE used for commissioning both run
   on 2.4 GHz.
+- Suggested part: **Molex 204281-0100**, a flexible adhesive patch antenna
+  (2.4/5 GHz, 3.3 dBi, 100 mm cable, U.FL / I-PEX MHF I). Only the 2.4 GHz band is
+  used by the ESP32-C6. Avoid the `2042811xxx` variants: they use the smaller MHF4
+  connector, which does not mate with the module. Stick it on a plastic wall of the
+  enclosure, away from metal.
 - Without an antenna the radio still transmits, but range drops to almost nothing:
   commissioning and joining the Thread network will fail or be unreliable. Fit the
   antenna before powering the board for any radio test.
