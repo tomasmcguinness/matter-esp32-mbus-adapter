@@ -108,6 +108,8 @@ SW1 pulls `EN` low and is a plain hardware reset; it does not touch NVS.
 
 ## Testing without a meter
 
+### Pico hardware simulator
+
 [`tools/kamstrup-403-sim`](../../../tools/kamstrup-403-sim) makes a Raspberry Pi
 Pico answer M-Bus polls with the telegram a real MULTICAL 403 sends, so this
 example can be exercised on the bench. For bringing up the analogue M-Bus circuit
