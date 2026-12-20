@@ -113,6 +113,15 @@ Pico answer M-Bus polls with the telegram a real MULTICAL 403 sends, so this
 example can be exercised on the bench. For bringing up the analogue M-Bus circuit
 on its own, start with [`tools/pcb-test`](../../../tools/pcb-test).
 
+To go without any M-Bus hardware at all, enable `MBUS_SIMULATE_METER`
+(`idf.py menuconfig` → *Kamstrup MULTICAL 403 example*, or
+`CONFIG_MBUS_SIMULATE_METER=y` in an sdkconfig defaults file). The firmware then
+skips the UART and builds a MULTICAL 403-style telegram in software, using the
+same model as the Pico simulator: flow, dT and return temperature follow slow
+sines, power, energy and volume are derived from them, and energy and volume
+only increase. This lets you test Matter commissioning and the data model on a
+bare dev board.
+
 ## Known limitations
 
 - Wi-Fi is not supported (see above).

@@ -320,6 +320,12 @@ void mbus_uart_init(void)
 
 esp_err_t mbus_send_nke(uint8_t primary_addr)
 {
+#if CONFIG_MBUS_SIMULATE_METER
+    // No UART driver is installed in simulation: acknowledge like a meter would.
+    ESP_LOGI(TAG, "SIM SND_NKE to 0x%02X: ACK (0xE5)", primary_addr);
+    return ESP_OK;
+#endif
+
     uart_flush_input(MBUS_UART);
 
     ESP_LOGI(TAG, "TX SND_NKE: 10 %02X %02X %02X 16", MBUS_C_SND_NKE, primary_addr,
