@@ -113,6 +113,8 @@ Pico answer M-Bus polls with the telegram a real MULTICAL 403 sends, so this
 example can be exercised on the bench. For bringing up the analogue M-Bus circuit
 on its own, start with [`tools/pcb-test`](../../../tools/pcb-test).
 
+### Software-only simulation (`MBUS_SIMULATE_METER`)
+
 To go without any M-Bus hardware at all, enable `MBUS_SIMULATE_METER`
 (`idf.py menuconfig` → *Kamstrup MULTICAL 403 example*, or
 `CONFIG_MBUS_SIMULATE_METER=y` in an sdkconfig defaults file). The firmware then
