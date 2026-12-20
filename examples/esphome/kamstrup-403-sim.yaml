@@ -44,6 +44,12 @@ wifi:
 
 captive_portal:
 
+# Status page with sensor values, the "Read meter" button and live logs at
+# http://<name>.local. No login: anyone on the network can use it.
+web_server:
+  port: 80
+  version: 3
+
 # Pinned to a known commit: the library is still moving (see its README).
 # This commit needs ESPHome 2026.12 or newer, which needs Python 3.12 or newer.
 external_components:
