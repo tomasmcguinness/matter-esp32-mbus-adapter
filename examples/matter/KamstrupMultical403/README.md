@@ -30,18 +30,19 @@ Source lives in `main/`:
 
 ## Matter data model
 
-The node has three endpoints:
+The node has two endpoints:
 
 | Endpoint | Device type | Clusters |
 |---|---|---|
 | 0 | Root Node | the standard root-node clusters |
-| 1 | Heat Meter `0xFFF10001`, version 1 (custom) | Descriptor `0x001D`, Heat Meter `0xFFF1FC01` (custom) |
-| 2 | Flow Sensor `0x0306` | Flow Measurement `0x0404` |
+| 1 | Flow Sensor `0x0306` | Identify `0x0003`, Descriptor `0x001D`, Flow Measurement `0x0404`, Heat Meter `0xFFF1FC01` (custom) |
 
-The Heat Meter device type and cluster are specific to this project and aren't
-in the Matter specification. A controller lists endpoint 1 as an unknown device
-type (`4293984257` is `0xFFF10001`) and doesn't decode the cluster unless it is
-told about it. Their IDs are defined in `main/heat_meter_cluster.h`.
+Endpoint 1 is a standard Flow Sensor, so any controller recognises it and can
+read the flow. It also carries the Heat Meter cluster, which is specific to this
+project and isn't in the Matter specification: Matter lets an endpoint have
+clusters beyond the ones its device type requires. A controller that doesn't
+know the Heat Meter cluster won't decode it, and may not list it at all. Its IDs
+are defined in `main/heat_meter_cluster.h`.
 
 ### Heat Meter cluster `0xFFF1FC01`
 
@@ -58,7 +59,7 @@ and stays null until the first telegram is decoded.
 ### Flow Measurement cluster `0x0404`
 
 It shows the same flow in the standard cluster, so any controller can read it
-without knowing the custom one, at a lower resolution:
+without knowing the Heat Meter cluster, at a lower resolution:
 
 - `MeasuredValue` is in 0.1 m³/h: one count is 100 l/h, rounded to the nearest
   count. A reading of 714 l/h becomes `7`.
@@ -78,7 +79,7 @@ without knowing the custom one, at a lower resolution:
 - The telegram also holds energy, volume and operating hours, but they aren't
   exposed in Matter yet.
 
-The `0xFFF1` prefix on the custom IDs is the Matter test Vendor ID (see
+The `0xFFF1` prefix on the Heat Meter cluster ID is the Matter test Vendor ID (see
 [Known limitations](#known-limitations)).
 
 ## Bring-up modes
