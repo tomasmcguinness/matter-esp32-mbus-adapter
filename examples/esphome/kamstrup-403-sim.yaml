@@ -1,0 +1,171 @@
+#
+# kamstrup-403-sim.yaml -- ESPHome config for the ESP32-C6 M-Bus adapter, reading the
+# Kamstrup MULTICAL 403 simulator in tools/kamstrup-403-sim over wired M-Bus.
+#
+# M-Bus framing and record decoding come from hn/esphome-mbus (external component).
+# The adapter board is the M-Bus master: it powers the bus and level-converts, so the
+# C6 just drives a plain UART at 2400 8E1.
+#
+
+substitutions:
+  name: mbus-adapter-kamstrup
+  friendly_name: M-Bus Adapter Kamstrup 403
+  # The simulator answers at primary address 0x05 (MBUS_ADDRESS_DEFAULT in
+  # tools/kamstrup-403-sim/mbusslave.h). Use 254 for "the only meter on the bus".
+  mbus_address: "5"
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+  min_version: 2026.12.0
+
+esp32:
+  variant: esp32c6
+  framework:
+    type: esp-idf
+
+# The C6's USB-Serial-JTAG is the default log port, so logs appear on the USB-C connector.
+logger:
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: "M-Bus Adapter Fallback"
+    password: !secret wifi_ap_password
+
+captive_portal:
+
+# Pinned to a known commit: the library is still moving (see its README).
+external_components:
+  - source: github://hn/esphome-mbus@3893e562691b0af5fde92c006c404301f573a571
+    components: [mbus]
+
+# Same pins as the Matter firmware (examples/matter/KamstrupMultical403/main/mbus.cpp).
+uart:
+  id: mbus_uart
+  tx_pin: GPIO23
+  rx_pin: GPIO22
+  baud_rate: 2400
+  data_bits: 8
+  parity: EVEN
+  stop_bits: 1
+
+mbus:
+  - id: heat_meter
+    uart_id: mbus_uart
+    primary_address: ${mbus_address}
+    update_interval: 30s
+    # Logs every record as a "Record:" line. Turn off once the sensors below work.
+    dump_records: true
+
+button:
+  - platform: template
+    name: "Read meter"
+    on_press:
+      - mbus.request_ud2: heat_meter
+
+# One entry per data record the simulator sends (see its README, "Telegram").
+# Values are published unscaled; the multiply filters apply the VIF's scaling.
+sensor:
+  - platform: mbus
+    mbus_id: heat_meter
+    name: "Energy"
+    dif: 0x04
+    vif: 0x06 # 10^3 Wh = kWh
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 0
+
+  - platform: mbus
+    mbus_id: heat_meter
+    name: "Volume"
+    dif: 0x04
+    vif: 0x14 # 10^-2 m³
+    unit_of_measurement: "m³"
+    device_class: water
+    state_class: total_increasing
+    accuracy_decimals: 2
+    filters:
+      - multiply: 0.01
+
+  - platform: mbus
+    mbus_id: heat_meter
+    name: "On time"
+    dif: 0x04
+    vif: 0x22 # hours
+    unit_of_measurement: "h"
+    device_class: duration
+    state_class: total_increasing
+    accuracy_decimals: 0
+    entity_category: diagnostic
+
+  - platform: mbus
+    mbus_id: heat_meter
+    name: "Power"
+    dif: 0x04
+    vif: 0x2D # 10^2 W = 0.1 kW
+    unit_of_measurement: "kW"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+
+  - platform: mbus
+    mbus_id: heat_meter
+    name: "Flow rate"
+    dif: 0x04
+    vif: 0x3B # 10^-3 m³/h = l/h
+    unit_of_measurement: "m³/h"
+    device_class: volume_flow_rate
+    state_class: measurement
+    accuracy_decimals: 3
+    filters:
+      - multiply: 0.001
+
+  - platform: mbus
+    mbus_id: heat_meter
+    name: "Flow temperature"
+    dif: 0x02
+    vif: 0x59 # 10^-2 °C
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 2
+    filters:
+      - multiply: 0.01
+
+  - platform: mbus
+    mbus_id: heat_meter
+    name: "Return temperature"
+    dif: 0x02
+    vif: 0x5D # 10^-2 °C
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 2
+    filters:
+      - multiply: 0.01
+
+  # No temperature device_class: Home Assistant would treat K as an absolute
+  # temperature and convert 5 K to -268 °C.
+  - platform: mbus
+    mbus_id: heat_meter
+    name: "Temperature difference"
+    dif: 0x02
+    vif: 0x61 # 10^-2 K
+    unit_of_measurement: "K"
+    state_class: measurement
+    accuracy_decimals: 2
+    filters:
+      - multiply: 0.01
