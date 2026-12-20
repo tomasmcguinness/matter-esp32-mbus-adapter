@@ -239,9 +239,13 @@ extern int16_t mbus_fill_byte;
  * 10 ms after every byte at 2400 baud (transmit_delay_time()), which is why it
  * appeared to work on hardware that a faithful simulator breaks.
  *
- * Keep this at 0 for honest testing. Raise it to reproduce the reference
- * sketch, or to measure how much idle a marginal setup needs - the smallest
- * gap that decodes cleanly, plus the 417 us stop bit, is that number. */
+ * It starts at MBUS_TX_GAP_US_DEFAULT, which mirrors the reference sketch so
+ * the simulator works on the same hardware it does. That is gentler than a real
+ * meter and longer than EN 13757-2 allows: set it to 0 (press 'g' until it
+ * wraps, or change the default) for honest testing against what a real 403
+ * sends. The smallest gap that decodes cleanly, plus the 417 us stop bit, is
+ * how much idle a marginal setup needs. */
+#define MBUS_TX_GAP_US_DEFAULT 10000 /* HWHardsoft/Arduino-MBUS-Meter: 10 ms */
 extern uint16_t mbus_tx_gap_us;
 
 /* The slave's own last transmission, as it came back through the HAT's

@@ -195,7 +195,8 @@ static uint8_t encode_records(uint8_t *r) {
  *         -> 10000 us -> 0. Varies how long the bus is left idling at mark
  *         between characters. 0 is what a real meter does; the stop bit alone
  *         gives the master 417 us at 2400 baud, and 10000 us is what the
- *         HWHardsoft reference sketch does.
+ *         HWHardsoft reference sketch does - and the power-on default (see
+ *         MBUS_TX_GAP_US_DEFAULT). One press from there wraps to 0.
  *   ?     reprint the link config and a status line (counters, knob settings).
  *         The same status line is logged every HEARTBEAT_MS on its own.
  * Length and pattern are independent, which is the whole point - see

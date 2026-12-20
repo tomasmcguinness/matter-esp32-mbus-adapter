@@ -10,7 +10,7 @@
 static uint8_t access_no = 0;
 
 int16_t mbus_fill_byte = -1;
-uint16_t mbus_tx_gap_us = 0;
+uint16_t mbus_tx_gap_us = MBUS_TX_GAP_US_DEFAULT;
 
 uint8_t mbus_echo[MBUS_FRAME_MAX];
 size_t mbus_echo_len = 0;
