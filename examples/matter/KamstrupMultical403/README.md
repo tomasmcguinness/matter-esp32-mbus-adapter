@@ -28,6 +28,60 @@ Source lives in `main/`:
 - `reset_button.cpp` / `reset_button.h` — the long-press factory reset on SW2.
 - `main.cpp` — brings up the Matter node and endpoints and runs the M-Bus poll task.
 
+## Matter data model
+
+The node has two endpoints:
+
+| Endpoint | Device type | Clusters |
+|---|---|---|
+| 0 | Root Node | the standard root-node clusters |
+| 1 | Flow Sensor `0x0306` | Identify `0x0003`, Descriptor `0x001D`, Flow Measurement `0x0404`, Heat Meter `0xFFF1FC01` (custom) |
+
+Endpoint 1 is a standard Flow Sensor, so any controller recognises it and can
+read the flow. It also carries the Heat Meter cluster, which is specific to this
+project and isn't in the Matter specification: Matter lets an endpoint have
+clusters beyond the ones its device type requires. A controller that doesn't
+know the Heat Meter cluster won't decode it, and may not list it at all. Its IDs
+are defined in `main/heat_meter_cluster.h`.
+
+### Heat Meter cluster `0xFFF1FC01`
+
+It carries the meter's readings at full precision. Every attribute is nullable
+and stays null until the first telegram is decoded.
+
+| ID | Attribute | Type | Unit |
+|---|---|---|---|
+| `0x0000` | Flow | int32 | l/h |
+| `0x0001` | Flow temperature | int32 | 0.01 °C |
+| `0x0002` | Return temperature | int32 | 0.01 °C |
+| `0x0003` | Power | int64 | mW |
+
+### Flow Measurement cluster `0x0404`
+
+It shows the same flow in the standard cluster, so any controller can read it
+without knowing the Heat Meter cluster, at a lower resolution:
+
+- `MeasuredValue` is in 0.1 m³/h: one count is 100 l/h, rounded to the nearest
+  count. A reading of 714 l/h becomes `7`.
+- `MinMeasuredValue` and `MaxMeasuredValue` are `0` and `30` (0 to 3000 l/h,
+  sized for a residential MULTICAL 403). Readings outside that range are clamped.
+  Change `FLOW_SENSOR_MAX_LPH` in `main.cpp` for a larger meter.
+- `MeasuredValue` is set to null when a telegram has no flow record, so a
+  controller doesn't keep showing a stale flow.
+
+### When values change
+
+- The meter is polled every 10 s (`MBUS_POLL_INTERVAL_MS`).
+- Polling only runs once the node is on a fabric, and pauses while a
+  commissioning window is open or a commissioning is in progress, including when
+  another controller is being added. The attributes don't change during that
+  time.
+- The telegram also holds energy, volume and operating hours, but they aren't
+  exposed in Matter yet.
+
+The `0xFFF1` prefix on the Heat Meter cluster ID is the Matter test Vendor ID (see
+[Known limitations](#known-limitations)).
+
 ## Bring-up modes
 
 `main.cpp` has an `MBUS_MODE` switch so each layer can be proven in turn. It
