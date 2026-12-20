@@ -28,6 +28,59 @@ Source lives in `main/`:
 - `reset_button.cpp` / `reset_button.h` — the long-press factory reset on SW2.
 - `main.cpp` — brings up the Matter node and endpoints and runs the M-Bus poll task.
 
+## Matter data model
+
+The node has three endpoints:
+
+| Endpoint | Device type | Clusters |
+|---|---|---|
+| 0 | Root Node | the standard root-node clusters |
+| 1 | Heat Meter `0xFFF10001`, version 1 (custom) | Descriptor `0x001D`, Heat Meter `0xFFF1FC01` (custom) |
+| 2 | Flow Sensor `0x0306` | Flow Measurement `0x0404` |
+
+The Heat Meter device type and cluster are specific to this project and aren't
+in the Matter specification. A controller lists endpoint 1 as an unknown device
+type (`4293984257` is `0xFFF10001`) and doesn't decode the cluster unless it is
+told about it. Their IDs are defined in `main/heat_meter_cluster.h`.
+
+### Heat Meter cluster `0xFFF1FC01`
+
+It carries the meter's readings at full precision. Every attribute is nullable
+and stays null until the first telegram is decoded.
+
+| ID | Attribute | Type | Unit |
+|---|---|---|---|
+| `0x0000` | Flow | int32 | l/h |
+| `0x0001` | Flow temperature | int32 | 0.01 °C |
+| `0x0002` | Return temperature | int32 | 0.01 °C |
+| `0x0003` | Power | int64 | mW |
+
+### Flow Measurement cluster `0x0404`
+
+It shows the same flow in the standard cluster, so any controller can read it
+without knowing the custom one, at a lower resolution:
+
+- `MeasuredValue` is in 0.1 m³/h: one count is 100 l/h, rounded to the nearest
+  count. A reading of 714 l/h becomes `7`.
+- `MinMeasuredValue` and `MaxMeasuredValue` are `0` and `30` (0 to 3000 l/h,
+  sized for a residential MULTICAL 403). Readings outside that range are clamped.
+  Change `FLOW_SENSOR_MAX_LPH` in `main.cpp` for a larger meter.
+- `MeasuredValue` is set to null when a telegram has no flow record, so a
+  controller doesn't keep showing a stale flow.
+
+### When values change
+
+- The meter is polled every 10 s (`MBUS_POLL_INTERVAL_MS`).
+- Polling only runs once the node is on a fabric, and pauses while a
+  commissioning window is open or a commissioning is in progress, including when
+  another controller is being added. The attributes don't change during that
+  time.
+- The telegram also holds energy, volume and operating hours, but they aren't
+  exposed in Matter yet.
+
+The `0xFFF1` prefix on the custom IDs is the Matter test Vendor ID (see
+[Known limitations](#known-limitations)).
+
 ## Bring-up modes
 
 `main.cpp` has an `MBUS_MODE` switch so each layer can be proven in turn. It
