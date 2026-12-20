@@ -65,8 +65,9 @@ using namespace esp_matter::cluster;
 using namespace esp_matter::endpoint;
 using namespace chip::app::Clusters;
 
-static uint16_t flow_endpoint_id = 0;       // standard Flow Measurement (0x0404)
-static uint16_t heat_meter_endpoint_id = 0; // custom high-precision cluster
+// The single meter endpoint: a standard Flow Sensor (Flow Measurement 0x0404)
+// that also carries the custom high-precision Heat Meter cluster.
+static uint16_t meter_endpoint_id = 0;
 
 #define MBUS_POLL_INTERVAL_MS 10000
 
@@ -609,17 +610,17 @@ static uint16_t flow_to_measured_value(int32_t flow_lph)
 // safe to call.
 static void publish_meter_data(const heat_meter_data_t &d)
 {
-    // Flow goes to both endpoints: full precision on the custom cluster, and
+    // Flow goes to both clusters: full precision on the custom cluster, and
     // the standard Flow Measurement cluster for interoperability.
     if (d.has_flow)
     {
         nullable<int32_t> v; v = d.flow_lph;
         esp_matter_attr_val_t val = esp_matter_nullable_int32(v);
-        attribute::update(heat_meter_endpoint_id, HEAT_METER_CLUSTER_ID, HM_ATTR_FLOW_ID, &val);
+        attribute::update(meter_endpoint_id, HEAT_METER_CLUSTER_ID, HM_ATTR_FLOW_ID, &val);
 
         nullable<uint16_t> mv; mv = flow_to_measured_value(d.flow_lph);
         esp_matter_attr_val_t mval = esp_matter_nullable_uint16(mv);
-        attribute::update(flow_endpoint_id, FlowMeasurement::Id,
+        attribute::update(meter_endpoint_id, FlowMeasurement::Id,
                           FlowMeasurement::Attributes::MeasuredValue::Id, &mval);
     }
     else
@@ -628,26 +629,26 @@ static void publish_meter_data(const heat_meter_data_t &d)
         // last reading in place would have a controller showing a flow rate the
         // meter has stopped reporting.
         esp_matter_attr_val_t mval = esp_matter_nullable_uint16(nullable<uint16_t>());
-        attribute::update(flow_endpoint_id, FlowMeasurement::Id,
+        attribute::update(meter_endpoint_id, FlowMeasurement::Id,
                           FlowMeasurement::Attributes::MeasuredValue::Id, &mval);
     }
     if (d.has_flow_temp)
     {
         nullable<int32_t> v; v = (int32_t)lround(d.flow_temp_c * 100.0f); // 0.01 degC
         esp_matter_attr_val_t val = esp_matter_nullable_int32(v);
-        attribute::update(heat_meter_endpoint_id, HEAT_METER_CLUSTER_ID, HM_ATTR_FLOW_TEMP_ID, &val);
+        attribute::update(meter_endpoint_id, HEAT_METER_CLUSTER_ID, HM_ATTR_FLOW_TEMP_ID, &val);
     }
     if (d.has_return_temp)
     {
         nullable<int32_t> v; v = (int32_t)lround(d.return_temp_c * 100.0f); // 0.01 degC
         esp_matter_attr_val_t val = esp_matter_nullable_int32(v);
-        attribute::update(heat_meter_endpoint_id, HEAT_METER_CLUSTER_ID, HM_ATTR_RETURN_TEMP_ID, &val);
+        attribute::update(meter_endpoint_id, HEAT_METER_CLUSTER_ID, HM_ATTR_RETURN_TEMP_ID, &val);
     }
     if (d.has_power)
     {
         nullable<int64_t> v; v = (int64_t)llround(d.power_w * 1000.0f); // W -> mW
         esp_matter_attr_val_t val = esp_matter_nullable_int64(v);
-        attribute::update(heat_meter_endpoint_id, HEAT_METER_CLUSTER_ID, HM_ATTR_POWER_ID, &val);
+        attribute::update(meter_endpoint_id, HEAT_METER_CLUSTER_ID, HM_ATTR_POWER_ID, &val);
     }
 }
 
@@ -762,28 +763,18 @@ static void mbus_poll_task(void *arg)
 #endif // MBUS_MODE
 }
 
-// --- Custom cluster construction -------------------------------------------
-static void create_heat_meter_endpoint(node_t *node)
+// --- Meter endpoint ----------------------------------------------------------
+// Matter Flow Sensor (device type 0x0306), which brings cluster 0x0404 with it.
+// The standard cluster is the interoperable view of the meter's flow rate: any
+// controller can read it with no knowledge of the custom cluster, at the cost
+// of 0.1 m^3/h resolution.
+//
+// The manufacturer-specific Heat Meter cluster sits on the same endpoint and
+// carries the full dataset at full precision. Matter allows clusters beyond
+// the ones a device type requires, so the endpoint stays a plain Flow Sensor
+// to controllers instead of an unknown custom device type.
+static void add_heat_meter_cluster(endpoint_t *ep)
 {
-    endpoint_t *ep = endpoint::create(node, ENDPOINT_FLAG_NONE, NULL);
-    ABORT_APP_ON_FAILURE(ep != nullptr, ESP_LOGE(TAG, "Failed to create heat meter endpoint"));
-
-    // Descriptor (0x001D) is mandatory on every endpoint, and its DeviceTypeList
-    // attribute is the only thing that tells a controller what device type the
-    // endpoint is. add_device_type() below only records the id in esp-matter's
-    // own endpoint struct -- the Descriptor server is what publishes it.
-    //
-    // The device-type helpers (flow_sensor::create and the rest) get this for
-    // free because they go through common::create(), which creates the
-    // descriptor cluster first. endpoint::create() is the raw call and does not,
-    // so a custom endpoint has to add it by hand.
-    cluster::descriptor::config_t descriptor_config;
-    cluster_t *descriptor = cluster::descriptor::create(ep, &descriptor_config, CLUSTER_FLAG_SERVER);
-    ABORT_APP_ON_FAILURE(descriptor != nullptr, ESP_LOGE(TAG, "Failed to create descriptor cluster"));
-
-    esp_err_t dt_err = endpoint::add_device_type(ep, HEAT_METER_DEVICE_TYPE_ID, HEAT_METER_DEVICE_TYPE_VER);
-    ABORT_APP_ON_FAILURE(dt_err == ESP_OK, ESP_LOGE(TAG, "Failed to add heat meter device type"));
-
     cluster_t *hm = cluster::create(ep, HEAT_METER_CLUSTER_ID, CLUSTER_FLAG_SERVER);
     ABORT_APP_ON_FAILURE(hm != nullptr, ESP_LOGE(TAG, "Failed to create heat meter cluster"));
 
@@ -792,17 +783,9 @@ static void create_heat_meter_endpoint(node_t *node)
     attribute::create(hm, HM_ATTR_FLOW_TEMP_ID, flags, esp_matter_nullable_int32(nullable<int32_t>()));
     attribute::create(hm, HM_ATTR_RETURN_TEMP_ID, flags, esp_matter_nullable_int32(nullable<int32_t>()));
     attribute::create(hm, HM_ATTR_POWER_ID, flags, esp_matter_nullable_int64(nullable<int64_t>()));
-
-    heat_meter_endpoint_id = endpoint::get_id(ep);
-    ESP_LOGI(TAG, "Heat meter endpoint created: id %d", heat_meter_endpoint_id);
 }
 
-// --- Standard Flow Measurement endpoint -------------------------------------
-// Matter Flow Sensor (device type 0x0306), which brings cluster 0x0404 with it.
-// This is the interoperable view of the meter's flow rate: any controller can
-// read it with no knowledge of the custom Heat Meter cluster, at the cost of
-// 0.1 m^3/h resolution.
-static void create_flow_sensor_endpoint(node_t *node)
+static void create_meter_endpoint(node_t *node)
 {
     flow_sensor::config_t config;
     config.flow_measurement.min_measured_value =
@@ -812,10 +795,12 @@ static void create_flow_sensor_endpoint(node_t *node)
     // measured_value is left null until the first telegram is decoded.
 
     endpoint_t *ep = flow_sensor::create(node, &config, ENDPOINT_FLAG_NONE, NULL);
-    ABORT_APP_ON_FAILURE(ep != nullptr, ESP_LOGE(TAG, "Failed to create flow sensor endpoint"));
+    ABORT_APP_ON_FAILURE(ep != nullptr, ESP_LOGE(TAG, "Failed to create meter endpoint"));
 
-    flow_endpoint_id = endpoint::get_id(ep);
-    ESP_LOGI(TAG, "Flow sensor endpoint created: id %d", flow_endpoint_id);
+    add_heat_meter_cluster(ep);
+
+    meter_endpoint_id = endpoint::get_id(ep);
+    ESP_LOGI(TAG, "Meter endpoint created: id %d", meter_endpoint_id);
 }
 
 extern "C" void app_main()
@@ -839,14 +824,11 @@ extern "C" void app_main()
     node_t *node = node::create(&node_config, app_attribute_update_cb, app_identification_cb);
     ABORT_APP_ON_FAILURE(node != nullptr, ESP_LOGE(TAG, "Failed to create Matter node"));
 
-    // Custom heat meter cluster.
-    create_heat_meter_endpoint(node);
-
-    // Standard Flow Measurement. Created after the heat meter endpoint on
-    // purpose: endpoint ids are handed out in creation order, so adding this
-    // first would shift the heat meter endpoint and break controllers that are
-    // already commissioned against it.
-    create_flow_sensor_endpoint(node);
+    // Flow Sensor endpoint carrying the custom Heat Meter cluster. Endpoint ids
+    // are handed out in creation order, so any endpoint added later must be
+    // created after this one, or it shifts this one's id and breaks
+    // controllers that are already commissioned against it.
+    create_meter_endpoint(node);
 
 #if CHIP_DEVICE_CONFIG_ENABLE_THREAD
     /* Set OpenThread platform config */

@@ -4,12 +4,11 @@
 
 // Manufacturer-specific "Heat Meter" cluster carrying the full meter dataset at
 // higher precision than the standard Flow Measurement cluster (which is only a
-// uint16 in 0.1 m^3/h). Custom cluster/attribute/device-type IDs use the
-// upper-16-bits manufacturer prefix; 0xFFF1 is a Matter *test* vendor id.
-// Replace 0xFFF1 with your allocated Vendor ID before shipping a real product.
+// uint16 in 0.1 m^3/h). It is added to the standard Flow Sensor endpoint, so
+// there is no custom device type. The cluster ID uses the upper-16-bits
+// manufacturer prefix; 0xFFF1 is a Matter *test* vendor id. Replace 0xFFF1 with
+// your allocated Vendor ID before shipping a real product.
 #define HEAT_METER_VENDOR_PREFIX     0xFFF1u
-#define HEAT_METER_DEVICE_TYPE_ID    0xFFF10001u
-#define HEAT_METER_DEVICE_TYPE_VER   1
 #define HEAT_METER_CLUSTER_ID        0xFFF1FC01u
 
 // Attribute IDs within the Heat Meter cluster.
