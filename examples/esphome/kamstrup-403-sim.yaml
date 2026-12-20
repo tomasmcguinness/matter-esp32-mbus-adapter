@@ -45,8 +45,12 @@ wifi:
 captive_portal:
 
 # Pinned to a known commit: the library is still moving (see its README).
+# This commit needs ESPHome 2026.12 or newer, which needs Python 3.12 or newer.
 external_components:
-  - source: github://hn/esphome-mbus@3893e562691b0af5fde92c006c404301f573a571
+  - source:
+      type: git
+      url: https://github.com/hn/esphome-mbus
+      ref: 3893e562691b0af5fde92c006c404301f573a571
     components: [mbus]
 
 # Same pins as the Matter firmware (examples/matter/KamstrupMultical403/main/mbus.cpp).
